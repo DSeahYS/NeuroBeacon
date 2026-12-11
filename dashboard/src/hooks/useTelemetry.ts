@@ -56,6 +56,8 @@ export function useTelemetry(): UseTelemetryResult {
     new EegTraceBuffer(EEG_BUFFER_CAPACITY),
   );
   const lastMarkerRef = useRef<LastInferenceMarker | null>(null);
+  const lastBeaconRef = useRef<TelemetryMessage["beacon"] | null>(null);
+  const lastArtifactRef = useRef<TelemetryMessage["artifact"] | null>(null);
   const prevSourceModeRef = useRef<SourceMode | null>(null);
   const disposedRef = useRef(false);
 
@@ -134,8 +136,16 @@ export function useTelemetry(): UseTelemetryResult {
           return;
         }
 
-        const msg = parseTelemetryMessage(parsedJson);
+        const msg = parseTelemetryMessage(parsedJson, {
+          fallbackBeacon: lastBeaconRef.current,
+          fallbackArtifact: lastArtifactRef.current,
+        });
         if (!msg) return;
+
+        if (msg.beacon.seq >= 0) {
+          lastBeaconRef.current = msg.beacon;
+          lastArtifactRef.current = msg.artifact;
+        }
 
         if (
           prevSourceModeRef.current !== null &&
@@ -143,6 +153,8 @@ export function useTelemetry(): UseTelemetryResult {
         ) {
           eegBufferRef.current.reset(msg.beacon.montage);
           lastMarkerRef.current = null;
+          lastBeaconRef.current = null;
+          lastArtifactRef.current = null;
           setProbHistory([]);
           setEmbeddingTrail([]);
           void refreshHealth();
@@ -166,12 +178,13 @@ export function useTelemetry(): UseTelemetryResult {
         }
 
         const inferenceChanged =
-          prev === null ||
-          msg.beacon.seq !== prev.seq ||
-          msg.beacon.ts_ms !== prev.beaconTsMs ||
-          msg.beacon.mode !== prev.mode ||
-          Math.abs(msg.beacon.p_asleep - prev.pAsleep) > 1e-5 ||
-          Math.abs(msg.beacon.p_call - prev.pCall) > 1e-5;
+          msg.beacon.seq >= 0 &&
+          (prev === null ||
+            msg.beacon.seq !== prev.seq ||
+            msg.beacon.ts_ms !== prev.beaconTsMs ||
+            msg.beacon.mode !== prev.mode ||
+            Math.abs(msg.beacon.p_asleep - prev.pAsleep) > 1e-5 ||
+            Math.abs(msg.beacon.p_call - prev.pCall) > 1e-5);
 
         if (inferenceChanged) {
           const sample: ProbabilitySample = {

@@ -11,6 +11,40 @@ NeuroBeacon pairs a battery-powered 2-channel forehead EEG node with an edge inf
 - **Artifact & Signal Gating:** Every 8.0 s window (`1,600` samples at `200 Hz`) passes flatline (`std < 0.5 uV`), saturation (`peak-to-peak > 500 uV`), and finite-value checks (`check_artifacts`) before entering UBM. Invalid signals immediately emit `SIGNAL_LOOSE` and reset the call latch.
 - **Montage-Agnostic Spatial Tagging:** Channel pairs (`Fp1/Fp2`, `F3/F4`, `O1/O2`, `Fpz/Pz`, or any standard 10-20 label) map to 3D MNI305 coordinates in metres via `src/neurobeacon/signal/montage.py`.
 
+## Live Walkthrough
+
+Captured directly from the live FastAPI + `universal-brain-xtiny` edge server driving the vanta-black ward dashboard (`http://127.0.0.1:8000`) across all six operational stages.
+
+### 1. Awake Baseline (`Fp1/Fp2` Forehead Montage)
+Virtual patient streaming 200 Hz calm-rest EEG over packed 96-byte UDP packets (`NB01`). `universal-brain-xtiny` runs in ~4 ms per 8.0 s window, keeping the hallway LED ring Soft Green (`AWAKE`) and plotting the live 2D PCA state.
+
+![Awake Baseline](docs/screenshots/01-awake-baseline.png)
+
+### 2. Mode B Bedside Calibration (2-Phase Linear Head)
+Guided calibration collects frozen UBM register embeddings during Phase 1 (`Calm Rest`) and Phase 2 (`Focused Mental Effort`), then runs stratified cross-validation and fits `SilentCallHead`.
+
+![Mode B Calibration](docs/screenshots/02-calibration-mode-b.png)
+
+### 3. Silent Call Trigger (`CALL_ASSIST`, 2-Window Confirmation Latch)
+Sustaining calibrated mental effort pushes `P(Call)` to `1.00` (`95%` CV accuracy). Two consecutive windows above `0.80` (`[1/2] [2/2]`) latch `CALL_ASSIST`, illuminating the Pulsing Cyan ring and enabling the nurse `Acknowledge Call` control.
+
+![Silent Call Assist](docs/screenshots/03-silent-call-assist.png)
+
+### 4. Electrode Lead-Off Fault Detection (`SIGNAL_LOOSE`)
+Injecting a lead-off flatline (`0.1 uV` p2p) immediately trips `check_artifacts()`. The beacon switches to blinking Crimson (`SIGNAL_LOOSE`), clears any call latch, and preserves the Mode A sleep EMA from corruption.
+
+![Artifact Gate Signal Loose](docs/screenshots/04-artifact-signal-loose.png)
+
+### 5. Live Montage Hot-Swap (`O1/O2` Occipital Placement)
+Switching the spatial preset to `O1/O2` updates the MNI305 coordinates passed to UBM (`(-29.4, -112.4, +8.8) mm` and `(+29.8, -112.2, +8.8) mm`) on the fly with zero retraining or server restart.
+
+![Montage Hot-Swap O1/O2](docs/screenshots/05-montage-hotswap-o1-o2.png)
+
+### 6. Protected Rest Mode on 60x Sleep-EDF Overnight Replay (`SC4001E0`)
+Streaming a real PhysioNet Sleep-EDF night (`SC4001E0`, `Fpz/Pz`) at 60x speed advances into ground-truth stage `N3`. `P(Asleep)` EMA climbs to `0.71` past the `0.45-0.55` hysteresis band, driving the 2D trajectory into the orange Sleep cluster and lighting the Amber/Cobalt `PROTECTED_REST` beacon.
+
+![Overnight Replay Protected Rest](docs/screenshots/06-overnight-protected-rest.png)
+
 ## Architecture
 
 ```text
@@ -66,7 +100,9 @@ NeuroBeacon/
 ├── tests/                           # Unit and integration tests
 ├── models/                          # Trained joblib heads, benchmark JSON, replay .npz
 ├── dashboard/                       # React vanta-black ward dashboard (Vite/Node)
-└── docs/brief.md                    # System design brief and hardware notes
+└── docs/
+    ├── brief.md                     # System design brief and hardware notes
+    └── screenshots/                 # Live 6-stage dashboard walkthrough PNGs
 ```
 
 ## Local Software Quickstart

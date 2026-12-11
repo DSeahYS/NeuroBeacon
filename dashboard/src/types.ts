@@ -17,7 +17,12 @@ export type MontagePresetKey = "Fp1/Fp2" | "F3/F4" | "O1/O2" | "Fpz/Pz";
 
 export type SimIntent = "calm" | "effort";
 
-export type SimFault = "flatline" | "jaw_clench" | "blink_burst" | null;
+export type SimFault =
+  | "lead_off_flatline"
+  | "lead_off_rail"
+  | "jaw_clench"
+  | "blink_burst"
+  | null;
 
 export interface EegChunk {
   sfreq: number;

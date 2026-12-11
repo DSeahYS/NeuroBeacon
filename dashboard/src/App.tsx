@@ -97,7 +97,7 @@ export function App() {
 
         <footer className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1a1a22] bg-[#060608] px-4 py-2 text-[11px] text-zinc-500">
           <p className="leading-snug">
-            Research prototype only — not a medical diagnostic device · Meta UBM
+            Research prototype only, not a medical diagnostic device · Meta UBM
             weights licensed CC BY-NC 4.0 · Battery-isolated telemetry (IEC
             60601-1 principle) · Raw EEG stays local on edge.
           </p>

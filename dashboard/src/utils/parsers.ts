@@ -78,22 +78,43 @@ function isCalibrationPhase(value: unknown): value is CalibrationPhase {
   );
 }
 
-function parseEegChunk(value: unknown): EegChunk | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (!isRecord(value)) return undefined;
-  if (!isFiniteNumber(value.sfreq) || !isStringTuple2(value.channels)) {
-    return undefined;
+function parseEegChunk(
+  value: unknown,
+  waveformFallback?: unknown,
+  montageFallback?: [string, string],
+): EegChunk | undefined {
+  if (isRecord(value)) {
+    if (
+      isFiniteNumber(value.sfreq) &&
+      isStringTuple2(value.channels) &&
+      Array.isArray(value.samples_uv) &&
+      value.samples_uv.length === 2
+    ) {
+      const [ch0, ch1] = value.samples_uv;
+      if (isNumberArray(ch0) && isNumberArray(ch1)) {
+        return {
+          sfreq: value.sfreq,
+          channels: value.channels,
+          samples_uv: [ch0, ch1],
+        };
+      }
+    }
   }
-  if (!Array.isArray(value.samples_uv) || value.samples_uv.length !== 2) {
-    return undefined;
+  if (
+    Array.isArray(waveformFallback) &&
+    waveformFallback.length === 2 &&
+    montageFallback
+  ) {
+    const [ch0, ch1] = waveformFallback;
+    if (isNumberArray(ch0) && isNumberArray(ch1)) {
+      return {
+        sfreq: 200,
+        channels: montageFallback,
+        samples_uv: [ch0, ch1],
+      };
+    }
   }
-  const [ch0, ch1] = value.samples_uv;
-  if (!isNumberArray(ch0) || !isNumberArray(ch1)) return undefined;
-  return {
-    sfreq: value.sfreq,
-    channels: value.channels,
-    samples_uv: [ch0, ch1],
-  };
+  return undefined;
 }
 
 function parseBeaconState(value: unknown): BeaconState | null {
@@ -165,88 +186,218 @@ function parseEmbeddingXY(value: unknown): [number, number] | null {
   return null;
 }
 
-function parseReplayStatus(value: unknown): ReplayStatus | null {
-  if (!isRecord(value)) return null;
-  if (
-    typeof value.active !== "boolean" ||
-    !(value.subject_id === null || typeof value.subject_id === "string") ||
-    !isFiniteNumber(value.elapsed_night_sec) ||
-    !isFiniteNumber(value.total_night_sec) ||
-    !(
-      value.ground_truth_stage === null ||
-      typeof value.ground_truth_stage === "string"
-    )
-  ) {
-    return null;
+function parseReplayStatus(value: unknown): ReplayStatus {
+  if (!isRecord(value)) {
+    return {
+      active: false,
+      subject_id: null,
+      elapsed_night_sec: 0,
+      total_night_sec: 0,
+      ground_truth_stage: null,
+    };
   }
   return {
-    active: value.active,
-    subject_id: value.subject_id,
-    elapsed_night_sec: value.elapsed_night_sec,
-    total_night_sec: value.total_night_sec,
-    ground_truth_stage: value.ground_truth_stage,
+    active: typeof value.active === "boolean" ? value.active : false,
+    subject_id: typeof value.subject_id === "string" ? value.subject_id : null,
+    elapsed_night_sec: isFiniteNumber(value.elapsed_night_sec)
+      ? value.elapsed_night_sec
+      : 0,
+    total_night_sec: isFiniteNumber(value.total_night_sec)
+      ? value.total_night_sec
+      : 0,
+    ground_truth_stage:
+      typeof value.ground_truth_stage === "string"
+        ? value.ground_truth_stage
+        : null,
   };
 }
 
 function parseCalibrationStatus(value: unknown): CalibrationStatus | null {
   if (!isRecord(value)) return null;
+
   if (
-    typeof value.active !== "boolean" ||
-    !isCalibrationPhase(value.phase) ||
-    !isFiniteNumber(value.remaining_sec) ||
-    !isFiniteNumber(value.total_phase_sec) ||
-    !isFiniteNumber(value.progress) ||
-    !(value.cv_accuracy === null || isFiniteNumber(value.cv_accuracy)) ||
-    !isFiniteNumber(value.n_calm) ||
-    !isFiniteNumber(value.n_effort)
+    typeof value.active === "boolean" &&
+    isCalibrationPhase(value.phase) &&
+    isFiniteNumber(value.remaining_sec) &&
+    isFiniteNumber(value.total_phase_sec) &&
+    isFiniteNumber(value.progress) &&
+    (value.cv_accuracy === null || isFiniteNumber(value.cv_accuracy)) &&
+    isFiniteNumber(value.n_calm) &&
+    isFiniteNumber(value.n_effort)
   ) {
-    return null;
+    return {
+      active: value.active,
+      phase: value.phase,
+      remaining_sec: value.remaining_sec,
+      total_phase_sec: value.total_phase_sec,
+      progress: value.progress,
+      cv_accuracy: value.cv_accuracy,
+      n_calm: value.n_calm,
+      n_effort: value.n_effort,
+    };
   }
+
+  if (
+    typeof value.state === "string" &&
+    isFiniteNumber(value.remaining_sec) &&
+    isFiniteNumber(value.phase_sec) &&
+    isFiniteNumber(value.progress) &&
+    (value.cv_accuracy === null ||
+      value.cv_accuracy === undefined ||
+      isFiniteNumber(value.cv_accuracy)) &&
+    isFiniteNumber(value.n_calm) &&
+    isFiniteNumber(value.n_effort)
+  ) {
+    const rawState = value.state;
+    const active = rawState === "calm" || rawState === "effort";
+    const phaseCandidate =
+      typeof value.phase === "string" && isCalibrationPhase(value.phase)
+        ? value.phase
+        : isCalibrationPhase(rawState)
+          ? rawState
+          : "idle";
+    return {
+      active,
+      phase: phaseCandidate,
+      remaining_sec: value.remaining_sec,
+      total_phase_sec: value.phase_sec,
+      progress: value.progress,
+      cv_accuracy: isFiniteNumber(value.cv_accuracy) ? value.cv_accuracy : null,
+      n_calm: value.n_calm,
+      n_effort: value.n_effort,
+    };
+  }
+
+  return null;
+}
+
+function parseTelemetryMetrics(
+  raw: Record<string, unknown>,
+  defaults?: { modelSize?: string; representation?: string },
+): TelemetryMetrics | null {
+  if (isRecord(raw.metrics)) {
+    const value = raw.metrics;
+    if (
+      isFiniteNumber(value.inference_ms) &&
+      isFiniteNumber(value.packet_rate_hz) &&
+      isFiniteNumber(value.dropped_packets) &&
+      isFiniteNumber(value.buffer_fill) &&
+      typeof value.model_size === "string" &&
+      typeof value.representation === "string" &&
+      isNumberMatrix(value.mni305_positions)
+    ) {
+      return {
+        inference_ms: value.inference_ms,
+        packet_rate_hz: value.packet_rate_hz,
+        dropped_packets: value.dropped_packets,
+        buffer_fill: value.buffer_fill,
+        model_size: value.model_size,
+        representation: value.representation,
+        mni305_positions: value.mni305_positions,
+      };
+    }
+  }
+
+  if (
+    isFiniteNumber(raw.inference_ms) &&
+    isFiniteNumber(raw.packet_rate_hz) &&
+    isFiniteNumber(raw.dropped_packets) &&
+    isFiniteNumber(raw.buffer_fill_ratio) &&
+    isNumberMatrix(raw.mni305_positions)
+  ) {
+    return {
+      inference_ms: raw.inference_ms,
+      packet_rate_hz: raw.packet_rate_hz,
+      dropped_packets: raw.dropped_packets,
+      buffer_fill: raw.buffer_fill_ratio,
+      model_size: defaults?.modelSize ?? "xtiny",
+      representation: defaults?.representation ?? "registers",
+      mni305_positions: raw.mni305_positions,
+    };
+  }
+
+  return null;
+}
+
+function standbyBeaconState(
+  montage: [string, string],
+  calibrated: boolean,
+  tsMs: number,
+): BeaconState {
   return {
-    active: value.active,
-    phase: value.phase,
-    remaining_sec: value.remaining_sec,
-    total_phase_sec: value.total_phase_sec,
-    progress: value.progress,
-    cv_accuracy: value.cv_accuracy,
-    n_calm: value.n_calm,
-    n_effort: value.n_effort,
+    mode: "AWAKE",
+    confidence: 0,
+    p_asleep: 0,
+    p_asleep_raw: 0,
+    p_call: 0,
+    signal_ok: true,
+    artifact_reason: null,
+    montage,
+    latch_count: 0,
+    calibrated,
+    seq: -1,
+    ts_ms: tsMs,
   };
 }
 
-function parseTelemetryMetrics(value: unknown): TelemetryMetrics | null {
-  if (!isRecord(value)) return null;
-  if (
-    !isFiniteNumber(value.inference_ms) ||
-    !isFiniteNumber(value.packet_rate_hz) ||
-    !isFiniteNumber(value.dropped_packets) ||
-    !isFiniteNumber(value.buffer_fill) ||
-    typeof value.model_size !== "string" ||
-    typeof value.representation !== "string" ||
-    !isNumberMatrix(value.mni305_positions)
-  ) {
-    return null;
-  }
+function standbyArtifactStatus(): ArtifactStatus {
   return {
-    inference_ms: value.inference_ms,
-    packet_rate_hz: value.packet_rate_hz,
-    dropped_packets: value.dropped_packets,
-    buffer_fill: value.buffer_fill,
-    model_size: value.model_size,
-    representation: value.representation,
-    mni305_positions: value.mni305_positions,
+    ok: true,
+    reason: null,
+    p2p_uv: [0, 0],
+    std_uv: [0, 0],
+    flatline: false,
+    saturated: false,
   };
 }
 
-export function parseTelemetryMessage(raw: unknown): TelemetryMessage | null {
-  if (!isRecord(raw) || raw.type !== "telemetry") return null;
+export function parseTelemetryMessage(
+  raw: unknown,
+  defaults?: {
+    fallbackBeacon?: BeaconState | null;
+    fallbackArtifact?: ArtifactStatus | null;
+    modelSize?: string;
+    representation?: string;
+  },
+): TelemetryMessage | null {
+  if (!isRecord(raw)) return null;
+  if (raw.type !== "telemetry" && raw.type !== "waveform") return null;
   if (!isFiniteNumber(raw.ts_ms) || !isSourceMode(raw.source_mode)) return null;
 
-  const beacon = parseBeaconState(raw.beacon);
-  const artifact = parseArtifactStatus(raw.artifact);
-  const replay = parseReplayStatus(raw.replay);
+  const isNested = isRecord(raw.metrics);
+  const montage = isStringTuple2(raw.montage)
+    ? raw.montage
+    : defaults?.fallbackBeacon?.montage ?? ["Fp1", "Fp2"];
+
+  let beacon: BeaconState | null = null;
+  if (raw.beacon === null && !isNested) {
+    beacon =
+      defaults?.fallbackBeacon ??
+      standbyBeaconState(
+        montage,
+        isRecord(raw.calibration) && typeof raw.calibration.calibrated === "boolean"
+          ? raw.calibration.calibrated
+          : false,
+        raw.ts_ms,
+      );
+  } else {
+    beacon = parseBeaconState(raw.beacon);
+  }
+
+  const artifact =
+    raw.artifact === null && !isNested
+      ? defaults?.fallbackArtifact ?? standbyArtifactStatus()
+      : parseArtifactStatus(raw.artifact);
+
+  const replay =
+    raw.replay === null && !isNested
+      ? parseReplayStatus(null)
+      : isRecord(raw.replay)
+        ? parseReplayStatus(raw.replay)
+        : null;
+
   const calibration = parseCalibrationStatus(raw.calibration);
-  const metrics = parseTelemetryMetrics(raw.metrics);
+  const metrics = parseTelemetryMetrics(raw, defaults);
 
   if (!beacon || !artifact || !replay || !calibration || !metrics) {
     return null;
@@ -256,10 +407,10 @@ export function parseTelemetryMessage(raw: unknown): TelemetryMessage | null {
     type: "telemetry",
     ts_ms: raw.ts_ms,
     source_mode: raw.source_mode,
-    eeg_chunk: parseEegChunk(raw.eeg_chunk),
+    eeg_chunk: parseEegChunk(raw.eeg_chunk, raw.waveform_uv, montage),
     beacon,
     artifact,
-    embedding_xy: parseEmbeddingXY(raw.embedding_xy),
+    embedding_xy: parseEmbeddingXY(raw.embedding_xy ?? raw.projection_xy),
     replay,
     calibration,
     metrics,

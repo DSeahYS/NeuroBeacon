@@ -52,7 +52,7 @@ const MONTAGE_KEYS: MontagePresetKey[] = [
 ];
 
 const SIM_FAULTS: { key: Exclude<SimFault, null>; label: string }[] = [
-  { key: "flatline", label: "Lead-Off Flatline" },
+  { key: "lead_off_flatline", label: "Lead-Off Flatline" },
   { key: "jaw_clench", label: "Jaw Clench" },
   { key: "blink_burst", label: "Blink Burst" },
 ];

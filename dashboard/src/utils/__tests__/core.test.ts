@@ -89,6 +89,51 @@ describe("boundary parsers", () => {
         beacon: { ...valid.beacon, mode: "UNKNOWN" },
       }),
     ).toBeNull();
+
+    const backendFlat = {
+      type: "waveform",
+      ts_ms: 1733900001000,
+      source_mode: "sim_silent_call",
+      montage: ["Fp1", "Fp2"],
+      mni305_positions: [
+        [-0.0294, 0.0839, -0.007],
+        [0.0299, 0.0849, -0.0071],
+      ],
+      notch_hz: 50,
+      packet_rate_hz: 10,
+      dropped_packets: 0,
+      buffer_fill_ratio: 0.45,
+      inference_ms: 3.1,
+      rest_head_loaded: true,
+      waveform_uv: [
+        [1.0, 2.0],
+        [-1.0, -2.0],
+      ],
+      beacon: null,
+      artifact: null,
+      projection_xy: [0.4, -0.2],
+      calibration: {
+        state: "calm",
+        phase: "calm",
+        elapsed_sec: 2.0,
+        remaining_sec: 18.0,
+        phase_sec: 10.0,
+        progress: 0.1,
+        n_calm: 2,
+        n_effort: 0,
+        calibrated: false,
+        cv_accuracy: null,
+        error: null,
+      },
+      replay: null,
+    };
+    const parsedFlat = parseTelemetryMessage(backendFlat);
+    expect(parsedFlat).not.toBeNull();
+    expect(parsedFlat?.metrics.buffer_fill).toBeCloseTo(0.45);
+    expect(parsedFlat?.calibration.active).toBe(true);
+    expect(parsedFlat?.calibration.phase).toBe("calm");
+    expect(parsedFlat?.eeg_chunk?.samples_uv[0]).toEqual([1.0, 2.0]);
+    expect(parsedFlat?.embedding_xy).toEqual([0.4, -0.2]);
   });
 
   it("parses HealthResponse including benchmark and reference_scatter", () => {
