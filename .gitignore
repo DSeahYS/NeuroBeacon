@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Data & local caches
+data/raw/
+models/*.npz
+*.edf
+*.fif
+.env
+
+# Node / Dashboard
+dashboard/node_modules/
+dashboard/dist/
+
+# IDE & OS
+.vscode/
+.DS_Store
+Thumbs.db

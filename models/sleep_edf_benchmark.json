@@ -1,0 +1,47 @@
+{
+  "model_size": "xtiny",
+  "subjects": [
+    "SC4001E0",
+    "SC4011E0",
+    "SC4021E0"
+  ],
+  "n_subjects": 3,
+  "n_windows": 720,
+  "selected_representation": "registers",
+  "ubm_registers": {
+    "balanced_accuracy": 0.9069444444444444,
+    "roc_auc": 0.9773842592592592,
+    "wake_recall": 0.85,
+    "sleep_recall": 0.9638888888888889,
+    "n_samples": 720,
+    "n_subjects": 3,
+    "n_splits": 3
+  },
+  "ubm_tokens": {
+    "balanced_accuracy": 0.9125000000000001,
+    "roc_auc": 0.9780555555555556,
+    "wake_recall": 0.8638888888888889,
+    "sleep_recall": 0.9611111111111111,
+    "n_samples": 720,
+    "n_subjects": 3,
+    "n_splits": 3
+  },
+  "fft_baseline": {
+    "balanced_accuracy": 0.8861111111111111,
+    "roc_auc": 0.9567978395061728,
+    "wake_recall": 0.8194444444444444,
+    "sleep_recall": 0.9527777777777777,
+    "n_samples": 720,
+    "n_subjects": 3,
+    "n_splits": 3
+  },
+  "cross_montage_fp1_fp2": {
+    "balanced_accuracy": 0.6666666666666666,
+    "roc_auc": 0.7687538580246913,
+    "wake_recall": 0.5083333333333333,
+    "sleep_recall": 0.825,
+    "n_samples": 720,
+    "n_subjects": 3,
+    "n_splits": 3
+  }
+}

@@ -1,0 +1,39 @@
+#ifndef NEUROBEACON_PATIENT_CONFIG_H
+#define NEUROBEACON_PATIENT_CONFIG_H
+
+// Copy this file to config.h and configure Wi-Fi and edge server settings before flashing.
+
+#define WIFI_SSID               "YOUR_WIFI_SSID"
+#define WIFI_PASSWORD           "YOUR_WIFI_PASSWORD"
+#define EDGE_SERVER_IP          "192.168.1.100"
+#define UDP_INGEST_PORT         5005
+
+// ADC1 pins only: ESP32 ADC2 pins cannot be sampled while Wi-Fi is active.
+#define BIOAMP_CH1_PIN          34
+#define BIOAMP_CH2_PIN          35
+#define BATTERY_ADC_PIN         32
+
+// 0 = ESP32 internal 12-bit ADC (analogReadMilliVolts)
+// 1 = External 16-bit ADS1115 over I2C (requires Adafruit ADS1X15 library)
+#define USE_ADS1115             0
+
+#define ADS1115_SDA_PIN         21
+#define ADS1115_SCL_PIN         22
+#define ADS1115_I2C_ADDR        0x48
+#define ADS1115_CH1_MUX         0
+#define ADS1115_CH2_MUX         1
+
+// BioAmp EXG Pill (~1000x gain): 1 mV at ADC equals 1.0 uV at scalp = 10 counts at 0.1 uV/LSB.
+#define ADC_TO_UV_X10           10.0f
+
+// 0.001 EMA at 200 Hz gives a ~0.032 Hz DC-blocking corner so 0.5 Hz delta waves pass cleanly.
+#define BASELINE_EMA_ALPHA      0.001f
+
+// Assumes 1:1 resistive divider (e.g., 100k / 100k) across a 3.7V LiPo battery.
+#define BATTERY_DIVIDER_RATIO   2.0f
+#define LOW_BATTERY_MV          3400
+#define BATTERY_CHECK_MS        5000UL
+
+#define WIFI_RECONNECT_MS       5000UL
+
+#endif
